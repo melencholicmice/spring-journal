@@ -1,133 +1,210 @@
- - Maven -> build managememnt and dependencies management tools
-- Maven reload // 
-- build lifecycle
-  - validate
-    - validates pom.xml
-  - compile
-  - test
-  - package
-    - creates a jar file to package (fat jar)
-  - verify
-  - install
-    - install jar into m2 folder
-  - deploy
+## I. Maven: The Build Engine
+
+### 1. The Build Lifecycle & Internal Phases
+
+Maven operates on a "Lifecycle" composed of sequential phases. Running any phase executes all preceding phases.
+
+* **validate**: Checks the `pom.xml` for syntax and ensures the project structure is correct.
+* **compile**: Converts `.java` into `.class` files.
+* *Internal*: Uses the `maven-compiler-plugin` which interfaces with `javac`.
 
 
-#### Files structure
-- .idea 
-  - related to intellij
-- .mvn
-  - used for maven wrapper 
-- src
-  - main
-    - java
-      - this has code
-    - resouces
-      - application.properties
-        - it has properties
-      - static
-        - html, css
-  - test
-    - test cases
-
-- pom.xml (mroject object model)
-  - has how to build and what dependencies our project has
-  - it has gav (groupId,artifectId, version)
-  - plugins 
-  - dependencies
-  - parent
-    - it inherits some required dependcies
-    - 
-  - properties
+* **test**: Runs unit tests using the **Surefire Plugin**. It does not package the app if tests fail.
+* **package**: Bundles compiled code into a JAR/WAR.
+* **Spring Boot Repackaging**: The `spring-boot-maven-plugin` takes the standard JAR and transforms it into a **Fat JAR**. It moves your classes to `BOOT-INF/classes` and dependencies to `BOOT-INF/lib`, adding a `JarLauncher` so the JAR can run standalone.
 
 
-#### What is repacckaging
-- mvn package will create 2 jars one fat jar and one jar.original, .original will be without the parent dependencies
+* **install**: Copies the JAR to your local `~/.m2/repository`. This allows other local projects to use this project as a dependency.
+* **deploy**: Uploads the JAR to a remote repository (like Nexus) for team sharing.
 
-#### SpringBoot 
-- spring externilizes creation of object, it is called inversion of control
-- it creates a IOC container and it contians all the objects and it gives it to them
-- IOC is a part of spring
-- Application context is a way to achive IOC containeer
-- how does IOC ddecides if a class is kept in application context -> using `@Component` annotation
-- `@Component` it registers a class as bean
-- what is bean -> object that Spring creates, manages, and injects for you.
-- `SpringBootApplication` this does three things
-  - @Congiguration
-    - if it is set on a class, it means that class will provide configureation
-    - ot will usually used with another annotation `@Bean`
-  - @EnableAutoConfiguration
-    - 
-  - @ComponentScan 
-    - scans IOC components (classes with @Component)
-    - but it scans evrythigng inside the package inside class and not outside that package
-      - @AutoWired 
-        - for dependecy injection, if car -> depends on dog then i can do
-            ```java
-            public class Car{
-                @Autowired
-                private Dog dog;
-                
-                public string ok(){
-                    return dog.ok();
-                }
-            }
-            ```
+### 2. File Structure Insights
 
-#### Springboot annotations
-- `@RequestBody` - this tells java that take request object and convert it into java object
-- @PathVariable - this is a parameter annotation that extracts path from Requestmappiing, ue {} wrapped values to get them
-- 
-- 
-#### JPA - java persistance api
-- set of rules way to achieve orm
-- just a collection of interface and annnotation
-- to use JPA, we need persistance provider, i.e hibernate, OpenJPA
-- SpringDataJPA -> its not JPA impletion, it is a high level implentaion to make thing easy but it needs persistance provider to get things done
-- JPA -> primary designed to work with relational DB
-- and hence JPA is not used is not mongDb so we use SpringDataMongoDb
-- DSL and Criteria api are two ways to inteact with a data when using spring data jpa
+* **.idea**: XML files containing your IntelliJ workspace settings (not part of the code).
+* **.mvn**: Contains the **Maven Wrapper**. It ensures that everyone on the team uses the exact same Maven version without needing a global installation.
+* **src/main/resources**:
+* `static`: For public assets (CSS/JS).
+* `templates`: For server-side rendering (Thymeleaf).
+* `application.properties`: The central config for DB URLs, ports, and logic toggles.
 
-#### Connecting mongodb 
-- use `spring-data-mongodb` dependency
-- just give config in application.property and it will connect automatically
-- variables
-  - spring.data.mongodb.host
-  - spring.data.mongodb.port
-  - spring.data.mongodb.database
-  - spring.data.mongodb.username
-  - spring.data.mongodb.password
-- for creating repository classes you need to create an interface using MongoRepository<Entity,OBjectId> 
-- use @Indexed to index a filed in document and in it you can set unique = true
-- use @DBref annotation to link two documents so that only a reference is stored but not the whole document
-- spring will not auto index even if there is @Indexed annotation you need to run manual commands, to auto index use `spring.data.mongodb.auto-index-creation=true` in application.properties
-- 
 
-#### ResponseEntity
-- if we want to send http code as well with response
-- it is a class of spring and it provides method to set resposne body, status and headers
-- you can return it like `return new ResponseEntity<>(Obj,HTTPStatus.OK)`
 
-#### Project Lombok
-- helps in creating generic methods like getters and setter and argument constructors
-- it aims to reduce boilerplate code
-- `@NoArgsConstructor` is also imp
+---
 
-### @DbRef
-- you will need to cascade delete in case if you have used @DbRef, and that is the manual process in mongodb
-- If you care about performance, never use @DBRef in production APIs, Dont use SQL mindset in NoSQL db
+## II. Spring Boot: Inversion of Control (IoC)
 
-### Transactions in MongoDb
-- Either all of it or nothing, mongodb supports it
-- use `@Transactional` annotation so everythign that is in this method will be either all completed or none completed
-- `@EnableTransactionManagement` will be required on root level application
-- then you will needs `PlatformTransactionalManager` interface and its interface for mongodb is `@MongTransactionManager` so we will need to make a bean of it and tell spring 
-- you can do it using this
-    ```java
-        import org.springframework.data.mongodb.MongoDatabaseFactory;import org.springframework.data.mongodb.MongoTransactionManager;import org.springframework.transaction.PlatformTransactionManager;@Bean
-        public PlatformTransactionManager add(MongoDatabaseFactory dbFactory) {
-            return new MongoTransactionManager(dbFactory);
-        } 
-    ```
-- In mongoDb repliaction is necessary for transaction to work
-- 
+### 1. The IoC Container & Bean Lifecycle
+
+Instead of you managing object creation (`new Car()`), Spring’s **ApplicationContext** acts as the factory.
+
+* **Bean**: An object managed by Spring.
+* **How it works**: At startup, Spring scans your project for classes marked with `@Component`. It instantiates them, injects their dependencies, and keeps them in the "Context" (a Map-like structure).
+
+### 2. The `@SpringBootApplication` Trinity
+
+This single annotation is a "Meta-Annotation" that triggers:
+
+1. **`@Configuration`**: Allows the class to define `@Bean` methods.
+2. **`@EnableAutoConfiguration`**: Scans your classpath. If it finds `mongodb-driver`, it automatically configures a `MongoClient`.
+3. **`@ComponentScan`**: Searches for components in the current package and below.
+* *Critical Note*: If your controller is in a package *outside* the main application package, Spring won't find it unless you explicitly define the base package.
+
+
+
+### 3. Dependency Injection Example
+
+**Best Practice**: Use **Constructor Injection** instead of field injection. It makes the code immutable and easier to unit test.
+
+```java
+@Component
+public class Car {
+    private final Dog dog; // Use final for immutability
+
+    // No @Autowired needed here in modern Spring if only one constructor exists
+    public Car(Dog dog) {
+        this.dog = dog;
+    }
+}
+
+```
+
+---
+
+## III. REST & Annotations
+
+* **`@RequestBody`**: Internally uses the **Jackson Library** to map incoming JSON strings into Java Objects (POJOs).
+* **`@PathVariable`**: Extracts values from the URL path.
+* **`ResponseEntity`**: The "Gold Standard" for API responses. It allows you to return the body, HTTP Status (201, 404, 500), and custom Headers.
+
+```java
+@GetMapping("/{id}")
+public ResponseEntity<User> getUser(@PathVariable ObjectId id) {
+    User user = userService.findById(id);
+    return user != null 
+        ? new ResponseEntity<>(user, HttpStatus.OK) 
+        : new ResponseEntity<>(HttpStatus.NOT_FOUND);
+}
+
+```
+
+---
+
+## IV. MongoDB Integration with Spring Data JPA
+
+### 1. Conceptual Hierarchy
+
+* **JPA**: A specification for Relational DBs.
+* **Hibernate**: An implementation of JPA.
+* **Spring Data MongoDB**: Not a JPA implementation (since Mongo is NoSQL), but it follows the same "Repository" pattern to provide a consistent developer experience.
+
+### 2. Repository Logic
+
+By extending `MongoRepository<Entity, Id>`, Spring generates the implementation at runtime using **Dynamic Proxies**.
+
+```java
+public interface UserRepository extends MongoRepository<User, ObjectId> {
+    // Query DSL: Spring parses this name to create a query automatically
+    Optional<User> findByEmail(String email);
+}
+
+```
+
+### 3. Indexing & Relationships
+
+* **`@Indexed(unique = true)`**: Creates a MongoDB index for performance and data integrity.
+* **`@DBRef`**: Stores only the ID of the related document.
+* *Internal Working*: When you fetch a document with `@DBRef`, Spring performs a **second query** to fetch the related data.
+* *Performance Warning*: In high-load apps, avoid `@DBRef`. **Embedding** (storing objects inside objects) is the "NoSQL way" to avoid expensive joins/lookups.
+
+
+
+---
+
+## V. Advanced: Transactions in MongoDB
+
+### 1. The Requirement
+
+Transactions (Multi-document ACID) only work on MongoDB **Replica Sets**. They do not work on a standalone single-node installation.
+
+### 2. The Implementation
+
+You must register a `MongoTransactionManager` as a Bean.
+
+```java
+@Configuration
+@EnableTransactionManagement
+public class MongoConfig {
+    @Bean
+    public PlatformTransactionManager transactionManager(MongoDatabaseFactory dbFactory) {
+        return new MongoTransactionManager(dbFactory);
+    }
+}
+
+```
+
+### 3. Usage with `@Transactional`
+
+When a method is marked `@Transactional`, Spring creates a proxy. It starts a session, runs your logic, and commits. If a `RuntimeException` occurs, it automatically rolls back all changes in that session.
+
+```java
+@Service
+public class UserService {
+    @Autowired private UserRepository userRepo;
+    @Autowired private LogRepository logRepo;
+
+    @Transactional
+    public void createUserWithLog(User user) {
+        userRepo.save(user); // Step 1
+        if (true) throw new RuntimeException("Error!"); // Step 2: Trigger Failure
+        logRepo.save(new Log("User created")); // This will never happen, and Step 1 is rolled back
+    }
+}
+
+```
+
+---
+
+## VI. Lombok: Reducing Boilerplate
+
+Use Lombok to keep your Entity classes clean.
+
+```java
+@Document(collection = "users")
+@Data // Generates Getters, Setters, toString, Equals
+@NoArgsConstructor // Required by Spring to instantiate the object
+@AllArgsConstructor
+@Builder // Useful for creating objects in tests
+public class User {
+    @Id
+    private ObjectId id;
+    @Indexed(unique = true)
+    private String email;
+}
+
+```
+
+## VI. Local Development: MongoDB Replica Set
+
+To use Transactions locally, use this `docker-compose.yml` to start a single-node replica set:
+
+```yaml
+version: '3.8'
+services:
+  mongodb:
+    image: mongo:6.0
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - 27017:27017
+    healthcheck:
+      test: test $$(echo "rs.initiate().ok || rs.status().ok" | mongo --quiet) -eq 1
+      interval: 10s
+      start_period: 30s
+
+```
+
+**Application Properties Connection:**
+
+```properties
+spring.data.mongodb.uri=mongodb://localhost:27017/mydatabase?replicaSet=rs0
+spring.data.mongodb.auto-index-creation=true
+
+```
